@@ -98,3 +98,109 @@ nordic_cat
 nordic_str # this print out the following --> [1] "Norway"  "Sweden"  "Denmark" "Iceland" "Finland"
 nordic_cat2 <- factor(nordic_str, levels = c("Sweden", "Iceland")) # we missed several other values in the list of factor levels, so the print out would be NA
 nordic_cat2 # this print out the following --> [1] <NA>    Sweden  <NA>    Iceland <NA> and also --> Levels: Sweden Iceland ; double check so no values are missed as the data loss is silent and we would only notice if we print it out to check it out for ourselves to catch that mistake
+
+
+
+# (3 - Exploring Data Frames & Data frame Manipulation with dplyr)
+
+## Reading dataset
+ gapminder <- read.csv(here("data", "gapminder-data.csv")) # NOTE --> as of 2026-12-25, the R lesson has the mistyped 'gapminder_data.csv" so even if the download worked, read.csv() would report that the file doesn't exist
+ 
+## Exploring dataset
+str(gapminder)
+head(gapminder)
+summary(gapminder) 
+nrow(gapminder) # total num of rows for this gapminder dataset
+ncol(gapminder) # total num of columns for this gapminder dataset
+
+country_vec <- gapminder$country # access the column of country of this dataset
+head(country_vec) # shows the first 6 rows, which is the default in R, in the vector of that accessed column of country of the gapminder dataset, including repeats
+head(unique(country_vec), 15) # lists each country once and remove repeats, showing the first 15 in this list
+
+## Data frame Manipulation with dplyr
+### Select - Select data from the dataset
+year_country_gdp <- select(gapminder, year, country, gdpPercap) # select the columns year, cuontry, and gdpPercap columns and save them as a new data frame 
+head(year_country_gdp) # view the default first 6 in each of the new data frame year_country_gdp
+
+### Pipe - Select data using the pipe
+year_country_gdp <- gapminder |>
+  select(year, country, gdpPercap) # directly pipe the gapminder dataset into select() for the year, country, and gdpPercap columns to be saved as a new data frame
+head(year_country_gdp) # print the default first 6 row of this data frame year_country_gdp
+
+### Filter - Filtering data from the dataset
+year_country_gdp_euro <- gapminder |>
+  filter(continent != "Europe" & year >= 2000) |>
+  select(year, country, gdpPercap) # we pipe the gapminder dataset into filter() to see results for outside the continent Europe AND is equal to or later than the year 2000, and pipe that filtered result into select() for the year, country, and gdpPercap columns; saved to the new data frame year_country_gdp_euro
+head(year_country_gdp_euro) # print the default first 6 rows of this data frame year_country_gdp_euro
+
+### Challenge: filtered data frame --> Write a single command (which can span multiple lines and includes pipes) that will produce a data frame that has the values for life expectancy, country and year, only for EurAsia.
+life_country_year_1 <- gapminder |>
+  filter(continent == "Europe" | continent == "Asia") |>
+  select(lifeExp, country, year)
+head(life_country_year_1)
+
+### Modified challenge - life_country_year_2
+life_country_year_2 <- gapminder |>
+  distinct(country, .keep_all = TRUE) |>
+  filter(continent != "Asia") |>
+  select(lifeExp, country, year) # the added distinct(country, ...) function removes repeated countries, and .keep_all = TRUE keeps the other columns of year, pop, continent, lifeExp, and gdpPercap
+head(life_country_year_2, 10)
+
+### Group and summarize
+gapminder |> # select the dataset and pipe the following
+  group_by(continent) |> # group the data by continent and pipe the following
+  summarize(avg_gdpPercap = mean(gdpPercap)) # create the stats of mean as the average of all rows for gdpPercap
+
+### Challenge: longest and shortest life expectancy
+gapminder |>
+  group_by(country) |>
+  summarize(avg_lifeExp = mean(lifeExp)) |>
+  filter(avg_lifeExp == max(avg_lifeExp) | 
+           avg_lifeExp == min(avg_lifeExp))
+
+### Modified challenge - avg_gdpPercap
+gapminder |>
+  group_by(country) |>
+  summarize(avg_gdpPercap = mean(gdpPercap)) |>
+  filter(avg_gdpPercap == max(avg_gdpPercap) | 
+           avg_gdpPercap == min(avg_gdpPercap))
+
+### Modified challenge - avg_pop
+gapminder |>
+  group_by(country) |>
+  summarize(avg_pop = mean(pop)) |>
+  filter(avg_pop == max(avg_pop) | 
+           avg_pop == min(avg_pop))
+
+### Multiple groups and summary variables
+gapminder |>
+  group_by(continent, year) |>
+  summarize(avg_gdpPercap = mean(gdpPercap)) # group the columns continent and year, and summarize() for mean() avg_gdpPercap
+
+gdp_pop_bycontinents_byyear <- gapminder |>
+  group_by(continent, year) |>
+  summarize(
+    avg_gdpPercap = mean(gdpPercap),
+    sd_gdpPercap = sd(gdpPercap),
+    avg_pop = mean(pop),
+    sd_pop = sd(pop),
+    n_obs = n()
+  ) # take multiple summaries, grouping the columns of   continent, year, avg_gdpPercap, sd_gdpPercap, and avg_pop
+head(gdp_pop_bycontinents_byyear) # print out, making sure the console window is stretched wide so can view the full 7 columns
+
+### Frequencies - use the count() function to see only the total number of observations per group
+gapminder |>
+  count(continent)
+gapminder |>
+  count(continent) |>
+  arrange(n) # sort by number of Oceania, Americas, Europe, Asia, Africa; default arrange() is smallest to largest sorting in R
+gapminder |>
+  filter(year == 2007) |> # the latest year in this gapminder dataset
+  group_by(continent) |>
+  summarize(total_pop = sum(pop)) |>
+  arrange(desc(total_pop))         # largest to smallest; smallest to largest is (total_pop)
+
+### Mutate - create new columns based on the values in existing columns
+gapminder_gdp <- gapminder |>
+  mutate(gdpBillion = gdpPercap * pop / 10^9) # made a new column gdpBillion as (GDP per capita) times (total population) divided by 10^9 in a data frame with values based on existing columns
+head(gapminder_gdp) # print the first 6 rows as default in R of this new data frame

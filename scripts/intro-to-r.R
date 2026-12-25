@@ -204,3 +204,119 @@ gapminder |>
 gapminder_gdp <- gapminder |>
   mutate(gdpBillion = gdpPercap * pop / 10^9) # made a new column gdpBillion as (GDP per capita) times (total population) divided by 10^9 in a data frame with values based on existing columns
 head(gapminder_gdp) # print the first 6 rows as default in R of this new data frame
+
+
+
+
+
+# (4 - Introduction to visualisation)
+### Setting things up
+library(tidyverse) # have the tidyverse loaded, and also make sure have the ggplot2 downloaded in RStudio
+ggplot (
+  data = gapminder, # data
+  aes(x = lifeExp) # asthetic layer decides the column lifeExp goes to X
+)+ # use + as a pipe to add layers
+  geom_histogram() # geometry layer draws the chosen histogram graph
+
+### Working with visualisation
+gapminder |> # select a dataset
+  filter(year == 2007 & continent == "Americas") |> # filter year and continent
+  ggplot(aes(x = country, y = gdpPercap)) + # the x and y axes represent each of their chosen columns
+  geom_col() # geometry layers drawns the chosen column graph
+  
+gapminder |> # using the following to better display the labels
+  filter(year == 2007 & continent == "Americas") |>
+  ggplot(aes(x = country, y = gdpPercap)) +
+  geom_col()+
+  coord_flip() # flips the axes to better display the labels
+
+gapminder |> # using the following to change the order in which countries are displayed
+  filter(year == 2007 & continent == "Americas") |>
+  mutate(country = fct_reorder(country, gdpPercap)) |> # this mutate() function serves to reorder factor levels so that the country with the highest gdp per capita is displayed first and then follows in descending order
+   ggplot(aes(x = country, y = gdpPercap)) +
+  geom_col()+
+  coord_flip() # flips the axes to better display the labels
+
+### Giving colors for better visualisations
+gapminder |>
+  filter(year == 2007 & continent == "Americas") |>
+  mutate(country = fct_reorder(country, gdpPercap)) |>
+  ggplot (aes(
+    x = country,
+    y = gdpPercap,
+    fill = lifeExp # using fill for lifeExp; use 'colour' for points and lines
+)) +
+  geom_col() +
+  coord_flip() +
+  scale_fill_viridis_c() # used for its readability and colorblind-proofness are the palettes available in the viridis package; _c stands for continuous scale
+
+### Simplifying the lifeExp to just if it is below or above average for simple visualisations, and then make use of the saved object and add things to it
+savedPlot <- gapminder |>
+  filter(year == 2007 & continent == "Americas") |>
+  mutate(
+    country = fct_reorder(country, gdpPercap),
+    lifeExpCat = if_else(lifeExp >= mean(lifeExp), "high", "low")) |> # piping this filtered and modified data into ggplot()
+  ggplot(aes(x = country, y = gdpPercap, fill = lifeExpCat)) +
+  geom_col() +
+  coord_flip() + 
+  scale_fill_manual(values = c("light green", "dark red")) # the chosen color to be filled is modified manually
+savedPlot # call it to see the new chart
+
+savedPlot <- savedPlot + labs(
+  title = "GDP per capita in Americas",
+  subtitle = "Year 2007",
+  x = "Country",
+  y = "GDP per capita",
+  fill = "Life Expectancy Categories"
+)
+savedPlot
+
+
+## Writing data
+### Saving data in a format of our choice and in a dedicated folder
+ggsave(
+  plot = savedPlot,
+  filename = here("fig_output", "plot_americas_2007_life_expectancy.pdf")
+) # name the plot we want to save 
+
+?ggsave # Using help documentation; the saved plot is not very readable and we can read that it uses the “size of the current graphics device”. That would explain why our saved plots look slightly different. Feel free to explore the documentation to see how to adapt the size e.g. by adapting width, height and units parameter.
+
+### Saving the data as a cleaned dataset, specifying save the data only for Americas
+gapminder_americas_2007 <- gapminder |>
+  filter(year == 2007 & continent == "Americas") |>
+  mutate(
+    country_reordered = fct_reorder(country, gdpPercap),
+    lifeExpCat = if_else(lifeExp >= mean(lifeExp), "high", "low")
+  )
+write.csv(gapminder_americas_2007,
+          here("data_output", "gapminder_americas_2007.csv"),
+          row.names = FALSE
+        )
+
+
+### Modified and finalized visualisation, improved from the workshop variant
+final_saved_plot <- gapminder |>
+  filter(year == 2007 & continent == "Americas") |>
+  mutate(country = fct_reorder(country, gdpPercap)) |>
+  ggplot (aes(
+    x = country,
+    y = gdpPercap,
+    fill = lifeExp # using fill for lifeExp; use 'colour' for points and lines
+  )) +
+  geom_col() +
+  coord_flip() +
+  scale_fill_viridis_c() 
+
+final_saved_plot <- final_saved_plot + labs(
+  title = "GDP per capita in Americas",
+  subtitle = "Year 2007",
+  x = "Country",
+  y = "GDP per capita",
+  fill = "Life Expectancy (Years)"
+)
+final_saved_plot
+
+
+ggsave(here("fig_output", "gdp_americas_2007.png"),
+       plot = final_saved_plot,
+       width = 8, height = 7, dpi = 300) # size in inches

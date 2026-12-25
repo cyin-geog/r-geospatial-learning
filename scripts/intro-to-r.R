@@ -320,3 +320,16 @@ final_saved_plot
 ggsave(here("fig_output", "gdp_americas_2007.png"),
        plot = final_saved_plot,
        width = 8, height = 7, dpi = 300) # size in inches
+
+
+
+
+
+# (5 - Introduction to Geospatial Concepts), no scripts to run, concepts only.
+### Coordinate reference systems (CRS) --> World Geodetic System 1984 (WGS84) is the best known global reference system (EPSG:4326).
+
+### California CRS --> EPSG:4326 (WGS84 degrees worldwide), EPSG:26945 (State Plane Zone 5 meters, Southern California), EPSG:32611 (UTM 11N meters, drone and raster, Southern California), EPSG:3310 (California Albers equal-area, whole state area)
+
+### Vector can be lines, points, or polygons represented as discrete features. Raster is pixels, represent continuous values like elevation, or categorical classes like land cover.
+
+

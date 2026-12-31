@@ -333,3 +333,53 @@ ggsave(here("fig_output", "gdp_americas_2007.png"),
 ### Vector can be lines, points, or polygons represented as discrete features. Raster is pixels, represent continuous values like elevation, or categorical classes like land cover.
 
 
+
+# (6 - Open and Plot Vector Layers)
+### Metadata for vector layers include geometry type, CRS, and extent and can be examined with the sf functions st_geometry_type(), st_crs(), and st_bbox(), respectively.
+library(tidyverse) # visualize data
+library(sf) # work with spatial vector data
+
+### Importing shapefile and reading it
+boundary_Delft <- st_read("data/delft-boundary.shp", quiet = TRUE)
+boundary_Delft
+
+### Reading and Checking Spatial Metadata
+st_read("data/delft-boundary.shp")
+st_geometry_type(boundary_Delft)
+st_crs(boundary_Delft)
+st_crs(boundary_Delft)$Name # check projection name
+st_crs(boundary_Delft)$espg # check espg code number
+st_bbox(boundary_Delft) # shows extent, xmin ymin xmax ymax, of the layer stored in boundary_Delft
+
+### Reprojecting a vector layer with boundary_Delft_reprojected
+boundary_Delft_reprojected <- st_transform(boundary_Delft, crs = 28992) # reprojects boundary from EPSG 4326 degrees to EPSG 28992 meters
+st_crs(boundary_Delft_reprojected) # prints full CRS lines
+
+### Check original and updated variables
+st_crs(boundary_Delft)$epsg # prints CRS espg code
+st_bbox(boundary_Delft)
+st_crs(boundary_Delft)$units_gdal
+boundary_Delft
+
+st_crs(boundary_Delft_reprojected)$epsg # prints CRS espg code
+st_bbox(boundary_Delft_reprojected)
+st_crs(boundary_Delft_reprojected)$units_gdal
+boundary_Delft_reprojected
+
+### Plotting a vector layer
+ggplot(data = boundary_Delft_reprojected) +
+  geom_sf(size = 3, color = "black", fill = "green2") +
+  labs(title = "Delft Administrative Boundary") +
+  coord_sf(datum = st_crs(28992)) # displays the axes in meters instead of latitudes and longitudes
+
+
+### Challenge: Import line and point vector layers; Read in delft-streets.shp and delft-leisure.shp and assign them to lines_Delft and points_Delft respectively
+lines_Delft <- st_read("data/delft-streets.shp")
+points_Delft <- st_read("data/delft-leisure.shp")
+
+st_crs(lines_Delft)$epsg
+st_crs(points_Delft)$epsg # points and lines shapefiles already store coordinates in EPSG 28992, so only boundary_Delft was needed transform to match the CRS in EPSG 28992
+st_geometry_type(lines_Delft) # shows total features are in each file
+st_geometry_type(points_Delft) # shows total features are in each file
+st_bbox(lines_Delft) # shows extent for each object
+st_geometry_type(points_Delft) # shows extent for each object

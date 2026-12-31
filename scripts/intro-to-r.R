@@ -383,3 +383,94 @@ st_geometry_type(lines_Delft) # shows total features are in each file
 st_geometry_type(points_Delft) # shows total features are in each file
 st_bbox(lines_Delft) # shows extent for each object
 st_geometry_type(points_Delft) # shows extent for each object
+
+
+
+
+
+
+
+# (7 - Explore and plot by vector layer attributes)
+### Exploring Query Vector Feature Metadata
+lines_Delft # have a look at the data content
+ncol(lines_Delft) # number of columns of this data
+names(lines_Delft) # names of columns of this data
+head(lines_Delft) # give the first 6 row
+head(lines_Delft$highway, 10) # locate the column of highway and list out the first 10 rows from result
+unique(lines_Delft$highway) # locate the column of highway and list out all unique values in this field
+
+### Using factors in sf objects
+factor(lines_Delft$highway) |> levels() # show all unique values, in alphabetical order, excludes NA values
+
+### Challenge: Attributes for different spatial classes; Explore the attributes associated with the points_Delft spatial object.
+ncol(points_Delft) # this data has 3 fields
+factor(points_Delft$leisure) |> levels() |> head(n=3) # show only unique values for the field leisure, based on alphabetical order, giving out the first 3 rows
+
+### Subset features - select a subset of features from a spatial object of cycleway; Calculate the total length of cycleway, and then plot only the cycleway
+cycleway_Delft <- lines_Delft |>
+  filter(highway == "cycleway")
+nrow(lines_Delft)     # 11244 features
+nrow(cycleway_Delft)  # 1397 cycleway features
+
+cycleway_Delft_length <- cycleway_Delft |>
+  mutate(length = st_length(geometry))
+cycleway_Delft_length |>
+  summarise(total_length = sum(length)) # total length is 115550.1 [m]; this summarise() is similar to cycleway_Delft_length to prints total length summary
+
+ggplot(data = cycleway_Delft) +
+  geom_sf() +
+  labs(title = "Slow mobility network in Delft", subtitle = "Cycleways") +
+  coord_sf(datum = st_crs(28992))
+
+
+### Challenge: Now with motorway
+motorway_Delft <- lines_Delft |>
+  filter(highway == "motorway")
+nrow(motorway_Delft) # 48 motorway features
+motorway_Delft_length <- motorway_Delft |>
+  mutate(length = st_length(geometry)) |>
+  select(everything(), geometry) |>
+  summarise(total_length = sum(length)) # this summarise() is similar to motorway_Delft_length to prints total length summary
+
+ggplot(data = motorway_Delft)+
+  geom_sf(linewidth = 1.5) +
+  labs(title = "Fast mobility network", subtitle = "Motorways") +
+  coord_sf(datum = st_crs(28992))
+
+
+### Customize plots with different colors 
+unique(lines_Delft$highway)
+road_types <- c("motorway", "primary", "secondary", "cycleway")
+lines_Delft_selection <- lines_Delft |>
+  filter(highway %in% road_types) |>
+  mutate(highway = factor(highway, levels = road_types))
+
+road_colors <- c("blue", "green", "navy", "purple") # assigned colors to "motorway", "primary", "secondary", "cycleway"
+ggplot(data = lines_Delft_selection) +
+  geom_sf(aes(color = highway)) +
+  scale_color_manual(values = road_colors) +
+  labs(
+    color = "Road Type",
+    title = "Mobility Network of Delft",
+    subtitle = "Main Roads & Cycleways"
+  ) +
+  coord_sf(datum = st_crs(28992))
+
+
+### Challenge: Adjust line width
+line_widths <- c(1, 0.75, 0.5, 0.25)
+ggplot(data = lines_Delft_selection) +
+  geom_sf(aes(color = highway, linewidth = highway)) +
+  scale_color_manual(values = road_colors) +
+  scale_linewidth_manual(values = line_widths) +
+  labs(
+    color = "Road Type (Color)",
+    linewidth = "Road Type (Thickness)",
+    title = "Mobility Network of Delft",
+    subtitle = "Main Roads & Cycleways"
+  ) +
+  coord_sf(datum = st_crs(28992))
+
+
+
+

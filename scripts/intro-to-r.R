@@ -494,3 +494,26 @@ ggplot() +
   coord_sf(datum = st_crs(28992))
 
 
+
+
+
+
+# (9 - Handling spatial projections and CRS)
+### Reading and checking spatial metadata; Working with spatial data from different sources
+municipal_boundary_NL <- st_read("data/nl-gemeenten.shp")
+country_boundary_NL <- st_read("data/nl-boundary.shp")
+
+st_crs(municipal_boundary_NL)$epsg # prints 28992 meters
+st_crs(country_boundary_NL)$epsg # prints 28992 meters
+st_crs(boundary_Delft)$epsg # prints 4326 degrees, before
+st_crs(boundary_Delft_reprojected)$epsg # prints 28992, after reprojection of changed CRS
+
+ggplot() +
+  geom_sf(data = country_boundary_NL, color = "gray18", linewidth = 2) + 
+  geom_sf(data = municipal_boundary_NL, color = "gray40") +
+  geom_sf(data = boundary_Delft_reprojected, color = "purple", fill = "purple") +
+  labs(title = "Map of Contiguous NL Municipal Boundaries") +
+  coord_sf(datum = st_crs(28992))
+
+### Export a shapefile
+st_write(boundary_Delft_reprojected, "data/boundary_Delft_reprojected.gpkg", driver = "ESRI Shapefile") # using driver = "ESRI Shapefile" ensures that the output is correctly saved as a .shp file

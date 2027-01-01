@@ -517,3 +517,182 @@ ggplot() +
 
 ### Export a shapefile
 st_write(boundary_Delft_reprojected, "data/boundary_Delft_reprojected.gpkg", driver = "ESRI Shapefile") # using driver = "ESRI Shapefile" ensures that the output is correctly saved as a .shp file
+
+
+
+
+
+
+
+
+
+# (15 - Import and Visualize OSM data with Overpass API)
+### Extract geospatial data from OpenStreetMap
+library(tidyverse)
+library(sf)
+assign("has_internet_via_proxy", TRUE, environment(curl::has_internet)) # run this line of code to check if connected to internet 
+
+library(osmdata)
+bb <- osmdata::getbb("Brielle, NL") # city, country; code
+bb
+
+### Extracting features
+x <- opq(bbox = bb) |> # opq standards for OSM Overpass query
+  add_osm_feature(key = "building") |>
+  osmdata_sf() # return an OSM Overpass query as an osmdata object in sf format.
+str(x$osm_polygons)
+
+### Mapping with projection and visualisation
+buildings <- x$osm_polygons |>
+  st_transform(crs = 28992)
+
+start_date <- as.numeric(buildings$start_date)
+buildings$build_date <- if_else(start_date < 1900, 1900, start_date)
+
+ggplot(data = buildings) +
+  geom_sf(aes(fill = build_date, colour = build_date)) +
+  scale_fill_viridis_c(option = "viridis") +
+  scale_colour_viridis_c(option = "viridis") +
+  coord_sf(datum = st_crs(28992))
+
+### Replicability
+extract_buildings <- function(cityname, year = 1900) {
+  bb <- getbb(cityname)
+
+  x <- opq(bbox = bb) |>
+    add_osm_feature(key = "building") |>
+    osmdata_sf()
+
+  buildings <- x$osm_polygons |>
+    st_transform(crs = 28992)
+
+  start_date <- as.numeric(buildings$start_date)
+
+  buildings$build_date <- if_else(start_date < year, year, start_date)
+  ggplot(data = buildings) +
+    geom_sf(aes(fill = build_date, colour = build_date)) +
+    scale_fill_viridis_c(option = "viridis") +
+    scale_colour_viridis_c(option = "viridis") +
+    ggtitle(paste0("Old buildings in ", cityname)) +
+    coord_sf(datum = st_crs(28992))
+}
+
+extract_buildings("Brielle, NL") # test on Brielle
+
+extract_buildings("Naarden, NL") # test on Naarden
+
+
+
+
+# (16 - Basic GIS operations with R and sf)
+library(tidyverse)
+library(sf)
+library(osmdata)
+library(leaflet)
+library(lwgeom)
+library(units)
+assign("has_internet_via_proxy", TRUE, environment(curl::has_internet))
+
+### Conservation in Brielle, NL
+bb <- osmdata::getbb("Brielle, NL")
+x <- opq(bbox = bb) |>
+  add_osm_feature(key = "building") |>
+  osmdata_sf()
+buildings <- x$osm_polygons |>
+  st_transform(crs = 28992)
+summary(buildings$start_date)
+
+
+old <- 1800 # buildings before 1800 classified as old
+buildings$start_date <- as.numeric(buildings$start_date)
+
+buildings_old <- buildings |>
+  filter(start_date <= old)
+ggplot(data = buildings_old) +
+  geom_sf(color = "red") +
+  coord_sf(datum = st_crs(28992))
+
+### Buffers - creating buffers around polygons, with the goal that the conservation zone should be 100 meters
+distance <- 100 # in meters
+st_crs(buildings_old) # check to make sure this layer projection is measured in meters; LENGTHUNIT["metre",1]]]
+
+buildings_old_buffer <- st_buffer(x = buildings_old, dist = distance)
+ggplot(data = buildings_old_buffer) +
+  geom_sf() +
+  coord_sf(datum = st_crs(28992))
+
+### Unions - fuse the overlapping buffers into one polygon and then create unique IDs to identify the new polygons
+single_old_buffer <- st_union(buildings_old_buffer) |>
+  st_cast(to = "POLYGON") |>
+  st_as_sf()
+
+nrow(single_old_buffer) # 7 total rows in single_old_buffer 
+single_old_buffer <- single_old_buffer |>
+  mutate("ID" = as.factor(seq_len(nrow(single_old_buffer)))) |>
+  st_transform(crs = 28992)
+
+### Centroids - represent buildings by a single point of ID from single_old_buffer rather than their actual footprint for quicker visualisation speed; s2 works with geographic projections, so to calculate centroids in projected; CRS units (meters), we need to disable it.
+sf::sf_use_s2(FALSE)
+
+centroids_old <- st_centroid(buildings_old) |>
+  st_transform(crs = 28992)
+ggplot() +
+  geom_sf(data = single_old_buffer, aes(fill = ID)) +
+  geom_sf(data = centroids_old) +
+  coord_sf(datum = st_crs(28992))
+
+### Intersection & join - distinguish conservation areas based on the number of historic buildings they contain; find how many centroids each fused buffer polygon contains by intersecting the layer of polygons with the layer of points and the corresponding function is st_intersection() to join the aggregated number of centroids with the original layer, using a spatial left join function st_join(., left=T)
+centroids_buffer <-
+  st_intersection(centroids_old, single_old_buffer) |> # join the aggregated number of centroids with the original layer
+  mutate(n = 1) 
+
+centroid_by_buffer <- centroids_buffer |>
+  group_by(ID) |>
+  summarise(n_buildings = n())
+
+single_buffer <- single_old_buffer |>
+  st_join(centroid_by_buffer, left = TRUE) # joins the centroid_by_buffer
+
+ggplot() +
+  geom_sf(data = single_buffer, aes(fill = n_buildings)) +
+  scale_fill_viridis_c(
+    alpha = 0.8,
+    begin = 0.6,
+    end = 1,
+    direction = -1,
+    option = "B"
+  ) +
+  coord_sf(datum = st_crs(28992))
+
+
+### Maps of the number of buildings per zone; Calculating area and density of spatial features
+ggplot() +
+  geom_sf(data = buildings) +
+  geom_sf(data= single_buffer, aes(fill = n_buildings), colour = NA) +
+  scale_fill_viridis_c(
+    alpha = 0.6,
+    begin = 0.6,
+    end = 1,
+    direction = -1,
+    option = "B"
+  )
+
+single_buffer$area <- st_area(single_buffer) |>
+  set_units("km^2")
+
+single_buffer$buildings_old_per_km2 <-
+  as.numeric(single_buffer$n_buildings / single_buffer$area)
+
+ggplot() + 
+  geom_sf(data = buildings) +
+  geom_sf(data = single_buffer,
+          aes(fill=buildings_old_per_km2),
+          colour = NA) +
+  ggtitle("Old buildings per km^2 in Brielle, NL") +
+  scale_fill_viridis_c(
+    alpha = 0.6,
+    begin = 0.6,
+    end = 1,
+    direction = -1,
+    option = "B"
+  )

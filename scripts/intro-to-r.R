@@ -474,3 +474,23 @@ ggplot(data = lines_Delft_selection) +
 
 
 
+
+
+
+# (8 - Plot multiple shapefiles with custom legend)
+### Plotting Multiple Vector Layers; We will create a plot that combines our leisure locations (point_Delft), municipal boundary (boundary_Delft) and street (lines_Delft) objects. We will also build a custom legend with unique symbols.
+
+points_Delft$leisure <- factor(points_Delft$leisure)
+levels(points_Delft$leisure) |> length() # 15 unique values of the leisure field for points_Delft
+leisure_colors <- rainbow(15) # 15 types of colors = 15 unique values
+
+ggplot() +
+  geom_sf(data = boundary_Delft_reprojected, fill = "lightgrey", color = "lightgrey") +
+  geom_sf(data = lines_Delft_selection, aes(color = highway), linewidth = 1) +
+  geom_sf(data = points_Delft, aes(fill = leisure), shape = 21) +
+  scale_color_manual(values = road_colors, name = "Road Type") +
+  scale_fill_manual(values = leisure_colors, name = "Leisure Location") +
+  labs(titled = "Mobility network and leisure in Delft") +
+  coord_sf(datum = st_crs(28992))
+
+
